@@ -1,0 +1,58 @@
+import requests
+
+TOKEN = "your_github_personal_access_token"
+HEADERS = {
+    "Authorization": f"Bearer {TOKEN}",
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+}
+
+payload = {
+    "name": "my-new-repo",
+    "description": "Created via Python automation",
+    "private": False,
+    "auto_init": True,  # Equivalent to toggling "Add README" On
+    "gitignore_template": "Python",  # Optional
+    "license_template": "mit",       # Optional
+}
+
+response = requests.post("https://api.github.com/user/repos", json=payload, headers=HEADERS)
+
+if response.status_code == 201:
+    print("Repository created:", response.json()["html_url"])
+else:
+    print("Error:", response.status_code, response.json())
+  from playwright.sync_api import sync_playwright
+
+def create_github_repo(repo_name: str, description: str = "", add_readme: bool = True):
+    with sync_playwright() as p:
+        # Connects to an existing Chrome instance started with --remote-debugging-port=9222
+        browser = p.chromium.connect_over_cdp("http://localhost:9222")
+        context = browser.contexts[0]
+        page = context.pages[0]
+
+        page.goto("https://github.com/new")
+
+        # Fill Repository name (required)
+        page.get_by_label("Repository name").fill(repo_name)
+
+        # Fill Description (optional)
+        if description:
+            page.get_by_label("Description").fill(description)
+
+        # Toggle "Add README" if requested
+        if add_readme:
+            readme_toggle = page.get_by_role("switch", name="Add README")
+            if readme_toggle.get_attribute("aria-checked") == "false":
+                readme_toggle.click()
+
+        # Wait for GitHub's async repository name availability check to pass
+        create_btn = page.get_by_role("button", name="Create repository")
+        create_btn.wait_for(state="visible")
+        create_btn.click()
+
+        page.wait_for_url(f"**/{repo_name}")
+        print(f"Successfully created: {page.url}")
+
+# Example usage:
+# create_github_repo("shiny-enigma", "Automated test repo", add_readme=True)
